@@ -4,7 +4,7 @@ export default function SeatGrid({ coach, seats, cols, selectedId, onSelect, dis
   return (
     <section className="coach" aria-label={`Coach ${coach}`}>
       <h3 className="coach-name">Coach {coach}</h3>
-      <div className="coach-body" style={{ '--cols': cols, '--half': half }}>
+      <div className="coach-body" style={{ '--half': half, '--rest': cols - half, '--after': half + 2 }}>
         {seats.map((seat, i) => {
           const booked = seat.status !== 'available';
           const selected = selectedId === seat.id;

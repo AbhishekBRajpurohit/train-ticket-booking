@@ -45,7 +45,8 @@ label { display: grid; gap: .25rem; font-weight: 600; font-size: .95rem; }
 input { font: inherit; padding: .55rem .7rem; border: 1px solid var(--steel); border-radius: 3px; background: #fff; }
 .hint { font-weight: 400; color: var(--steel); font-size: .85rem; }
 .filters { display: flex; gap: .8rem; align-items: end; flex-wrap: wrap; margin: 1rem 0 1.5rem; }
-.filters label { flex: 1; min-width: 140px; }
+.filters label { flex: 1 1 140px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.filters input { width: 100%; min-width: 0; box-sizing: border-box; }
 
 /* trains */
 .train-list { display: grid; gap: .7rem; }
@@ -66,12 +67,12 @@ input { font: inherit; padding: .55rem .7rem; border: 1px solid var(--steel); bo
 .coaches { display: grid; gap: 1.5rem; margin: 1rem 0; }
 .coach { background: var(--paper); border: 2px solid var(--ink); border-radius: 18px; padding: 1rem 1.2rem 1.3rem; }
 .coach-name { font-size: 1.3rem; }
-.coach-body { display: grid; grid-template-columns: repeat(var(--cols), 48px); gap: .5rem; justify-content: start; }
+.coach-body { --seat: 48px; --aisle: 1.6rem; display: grid; grid-template-columns: repeat(var(--half), var(--seat)) var(--aisle) repeat(var(--rest), var(--seat)); gap: .5rem; justify-content: start; }
 .seat { height: 44px; border-radius: 6px 6px 3px 3px; border: 2px solid var(--avail); background: #e6f4ec; color: var(--ink); font: 600 .95rem var(--body); cursor: pointer; }
 .seat:hover:not(:disabled) { background: var(--avail); color: #fff; }
 .seat-selected { background: var(--signal); border-color: var(--ink); }
 .seat-booked { background: var(--booked); border-color: var(--booked); color: #fff; opacity: .55; cursor: not-allowed; }
-.seat-aisle { margin-left: 1.6rem; }
+.seat-aisle { grid-column-start: var(--after); }
 .book-bar { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; background: var(--ink); color: #fff; padding: .8rem 1.1rem; border-radius: 4px; }
 
 /* tickets */
@@ -96,6 +97,6 @@ input { font: inherit; padding: .55rem .7rem; border: 1px solid var(--steel); bo
   .ticket-stub { width: auto; border-left: 0; border-top: 2px dashed var(--signal); }
   .train-card { flex-wrap: wrap; }
   .train-meta { text-align: left; }
-  .coach-body { grid-template-columns: repeat(var(--cols), 44px); }
+  .coach-body { --seat: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
