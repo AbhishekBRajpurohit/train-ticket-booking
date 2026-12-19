@@ -134,11 +134,10 @@ npm audit reports issues in transitive dependencies; I did not force-upgrade the
 
 ![Seat conflict](docs/screenshots/08-seat-conflict.png)
 Demo
-Live frontend: url
-Live API: url
-Demo video (optional): url
-Test account: email / password
-Code0 usage experience
+- Live frontend: https://railseat-gamma.vercel.app
+- Live API: https://railseat-api-3sz6.onrender.com/api/trains
+- Test account: demo@railseat.com / Demo@1234
+- Note: the API runs on a free tier, so the first request after inactivity can take up to a minute.
 
 I used the Code0 VS Code extension (OpenRouter, free auto model) in "asks first" mode, so it could plan and explain but could not change code until I approved a plan. Every edit was reviewed through git diff, and every change was checked with npm test and by trying it myself. Free models were slow and hit OpenRouter's daily request limit once, so I finished part of one task by hand.
 
