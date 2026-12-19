@@ -2,6 +2,7 @@ const request = require('supertest');
 const mongoose = require('mongoose');
 
 process.env.JWT_SECRET = 'test-secret';
+process.env.AUTH_RATE_LIMIT_MAX = '1000';
 const app = require('../src/app');
 const Train = require('../src/models/Train');
 const Seat = require('../src/models/Seat');
