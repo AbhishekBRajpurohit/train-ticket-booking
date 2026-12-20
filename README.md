@@ -17,6 +17,7 @@ A MERN application where users search trains, pick a seat on a coach map, book i
 
 - The API runs on a free tier, so the first request after inactivity can take up to a minute.
 - Login and register are rate limited (10 attempts per 15 minutes per IP). If you see "Too many attempts", wait a few minutes.
+- Seeded routes to try: Mumbai→Delhi, Mumbai→Ahmedabad, Delhi→Bhopal, Bengaluru→Delhi, Bengaluru→Chennai, Delhi→Kolkata
 
 ## Code0 at a glance
 I used the **Code0** VS Code extension in "asks first" mode and documented 4 development activities (full details in [section 6](#6-code0-usage-experience)):
