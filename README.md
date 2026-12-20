@@ -18,6 +18,16 @@ A MERN application where users search trains, pick a seat on a coach map, book i
 - The API runs on a free tier, so the first request after inactivity can take up to a minute.
 - Login and register are rate limited (10 attempts per 15 minutes per IP). If you see "Too many attempts", wait a few minutes.
 
+## Code0 at a glance
+I used the **Code0** VS Code extension in "asks first" mode and documented 4 development activities (full details in [section 6](#6-code0-usage-experience)):
+
+| # | Activity | What I verified myself |
+|---|---|---|
+| 1 | Review of the booking service | Checked all 8 findings against the code and tests; rejected 7 as wrong or already handled |
+| 2 | Rate limiting on login/register | Caught a contradictory plan; fixed the existing tests it throttled |
+| 3 | Self-healing cancel for stranded seats | Corrected an unsafe plan (early release, swallowed errors); fixed bugs in its tests |
+| 4 | JWT middleware tests | Broke `jwt.verify` on purpose to prove the new tests fail |
+
 **Jump to:** [Features](#1-project-description-and-features) · [Tech & architecture](#2-technologies-and-architecture) · [Run locally](#3-installation-and-execution) · [Screenshots](#4-screenshots) · [Testing & limitations](#5-testing-and-known-limitations) · [Code0 usage](#6-code0-usage-experience)
 
 ---
@@ -42,6 +52,9 @@ Pages / AuthContext            routes -> controllers -> services -> models
 Collections: users, trains, seats, bookings
 ```
 
+<details>
+<summary>Project structure (click to expand)</summary>
+
 ```
 backend/
   server.js
@@ -62,6 +75,8 @@ frontend/
     components/            Navbar, SeatGrid, TrainCard, TicketCard, ProtectedRoute
 ```
 
+</details>
+
 ### Key design decisions
 1. **Atomic seat lock.** `Seat.findOneAndUpdate({ _id, trainId, status: 'available' }, { $set: { status: 'booked', bookingId } })`. The availability check and the write are one operation in MongoDB, so only one concurrent request can match. A read-then-write would let two requests pass the check. See `backend/src/services/booking.service.js`.
 2. **One document per seat.** The lock lives on the seat, which is the contended resource. Single-document atomicity is enough, so no transactions or replica set are needed.
@@ -73,7 +88,9 @@ frontend/
 8. **Trains are seeded**, not admin-managed, to keep the scope on booking correctness.
 9. **Rate limiting** applies only to `POST /api/auth/login` and `POST /api/auth/register`, using a `createAuthLimiter` factory. The max is configurable through `AUTH_RATE_LIMIT_MAX` (default 10) so tests can raise it. `trust proxy` is set to 1 so limits are per real client IP behind Render's proxy.
 
-### API
+<details>
+<summary>API endpoints and status codes (click to expand)</summary>
+
 | Method | Endpoint | Auth | Purpose |
 |---|---|---|---|
 | POST | /api/auth/register | No (rate limited) | Create user, return JWT |
@@ -88,6 +105,8 @@ frontend/
 | PATCH | /api/bookings/:id/cancel | Yes | Cancel booking |
 
 Errors always use the shape `{ "message": "..." }` (validation errors add a `details` array). Status codes used: 400 validation, 401 unauthenticated, 403 not the owner, 404 not found, 409 seat already booked, 429 too many auth attempts.
+
+</details>
 
 ## 3. Installation and execution
 Requires Node 18+ and a MongoDB (Atlas or local).
@@ -108,6 +127,9 @@ npm run dev               # http://localhost:5173
 ```
 On Windows PowerShell use `copy .env.example .env` instead of `cp`.
 
+<details>
+<summary>Environment variables and deployment (click to expand)</summary>
+
 **Environment variables (backend)**
 | Name | Purpose |
 |---|---|
@@ -120,6 +142,8 @@ On Windows PowerShell use `copy .env.example .env` instead of `cp`.
 **Deployment**
 - **Backend (Render):** root `backend`, build `npm install`, start `npm start`. Env: `MONGO_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `CLIENT_ORIGIN=<your vercel url>`. Run `npm run seed` once locally against the Atlas URI. Atlas Network Access must allow the host.
 - **Frontend (Vercel):** root `frontend`, env `VITE_API_URL=<render url>/api`. `vercel.json` handles SPA routing.
+
+</details>
 
 ## 4. Screenshots
 | Screen | Screenshot |
