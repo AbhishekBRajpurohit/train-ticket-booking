@@ -116,7 +116,7 @@ One seat per booking
 Trains are seeded (no admin UI)
 Seat map does not auto-refresh; it refreshes on a booking conflict
 Rate limiter keeps its counters in memory: they reset on restart and are not shared across multiple server instances (a shared store such as Redis would be needed at scale)
-Cancel is two writes (booking status, then seat release) without a transaction. If the second write fails, a retry of the cancel returns "already cancelled" and the seat can stay booked. A self-healing cancel or a transaction (needs a replica set) would close this gap
+- Cancel is still two writes (booking status, then seat release) without a transaction. A failed release now returns an error, and retrying the cancel frees the stranded seat, but a transaction (needs a replica set) would make it fully atomic
 JWT stored in localStorage (simple, but exposed to XSS)
 npm audit reports issues in transitive dependencies; I did not force-upgrade them to avoid breaking changes
 ## Screenshots
@@ -154,10 +154,12 @@ What I verified independently: The first plan disabled the limiter when NODE_ENV
 Outcome: Login and register are limited to 10 requests per 15 minutes per IP; the rest of the API is unaffected.
 Plan Live check
 ### Activity 3: Self-healing cancel for stranded seats
-What I asked: Make cancelBooking self-healing so a retry frees a seat stranded by a failed release, and add tests.
-How it helped: Code0 read the service, the tests and the controller, wrote a plan, then implemented a releaseSeat helper and two tests.
-What I verified independently: The first plan released the seat before the status check, which would free the seat of a confirmed booking, and it said to swallow errors, which would hide a failed release. I corrected both before approving. In the diff I checked that the 403 ownership check still runs first, the release is conditional on bookingId, and the 400 response is unchanged. I found that its tests used booking._id, which is undefined in the API response (the id is booking.id), and fixed it. I removed unused variables and confirmed 19 passing tests.
-Outcome: Retrying a cancel now frees a stranded seat, and a re-booked seat is never freed.
+- **What I asked:** Make `cancelBooking` self-healing so that retrying a cancel frees a seat stranded by a failed release, keep the 400 response the same, and add tests.
+- **How it helped:** Code0 read the service, the tests and the controller, wrote a plan, and implemented a `releaseSeat` helper and two tests.
+- **What I verified independently:** The first plan released the seat before the status check, which would have freed the seat of a confirmed booking, and it said to swallow errors, which would hide a failed release. I corrected both before approving. In the diff I checked that the 403 ownership check still runs first, the release is conditional on `bookingId`, and the 400 message is unchanged. Its tests used `booking._id`, which is undefined in the API response (the id is `booking.id`), so I fixed that and removed unused variables. I then confirmed 19 passing tests.
+- **Outcome:** A retried cancel now frees a stranded seat, and a seat that was re-booked by someone else is never freed.
+- ![Plan](docs/code0/activity3-plan.png)
+- ![Test result](docs/code0/activity3-test.png)
 Activity 4 (optional):
 What I asked:
 How it helped:

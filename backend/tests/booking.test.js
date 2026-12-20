@@ -1,5 +1,6 @@
 const request = require('supertest');
 const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
 
 process.env.JWT_SECRET = 'test-secret';
 process.env.AUTH_RATE_LIMIT_MAX = '1000';
@@ -73,6 +74,40 @@ describe('auth', () => {
   });
   it('blocks protected routes without a token (401)', async () => {
     expect((await request(app).get('/api/bookings/my')).status).toBe(401);
+  });
+
+  it('garbage token returns 401 with message "Invalid or expired token"', async () => {
+    const { token } = await registerUser('test@example.com');
+    const res = await request(app).get('/api/bookings/my')
+      .set('Authorization', `Bearer not-a-real-token`);
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe('Invalid or expired token');
+  });
+
+  it('wrong scheme returns 401 with message "Authentication required"', async () => {
+    const { token } = await registerUser('test@example.com');
+    const res = await request(app).get('/api/bookings/my')
+      .set('Authorization', `Basic ${token}`);
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe('Authentication required');
+  });
+
+  it('expired token returns 401 with message "Invalid or expired token"', async () => {
+    const { token } = await registerUser('test@example.com');
+    const expiredToken = jwt.sign({ id: token }, 'test-secret', { expiresIn: -10 });
+    const res = await request(app).get('/api/bookings/my')
+      .set('Authorization', `Bearer ${expiredToken}`);
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe('Invalid or expired token');
+  });
+
+  it('token signed with different secret returns 401 with message "Invalid or expired token"', async () => {
+    const { token } = await registerUser('test@example.com');
+    const wrongSecretToken = jwt.sign({ id: token }, 'other-secret');
+    const res = await request(app).get('/api/bookings/my')
+      .set('Authorization', `Bearer ${wrongSecretToken}`);
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe('Invalid or expired token');
   });
 });
 
