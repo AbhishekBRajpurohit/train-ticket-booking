@@ -93,8 +93,8 @@ describe('auth', () => {
   });
 
   it('expired token returns 401 with message "Invalid or expired token"', async () => {
-    const { token } = await registerUser('test@example.com');
-    const expiredToken = jwt.sign({ id: token }, 'test-secret', { expiresIn: -10 });
+    const { id } = await registerUser('test@example.com');
+    const expiredToken = jwt.sign({ id }, 'test-secret', { expiresIn: -10 });
     const res = await request(app).get('/api/bookings/my')
       .set('Authorization', `Bearer ${expiredToken}`);
     expect(res.status).toBe(401);
@@ -102,8 +102,8 @@ describe('auth', () => {
   });
 
   it('token signed with different secret returns 401 with message "Invalid or expired token"', async () => {
-    const { token } = await registerUser('test@example.com');
-    const wrongSecretToken = jwt.sign({ id: token }, 'other-secret');
+    const { id } = await registerUser('test@example.com');
+    const wrongSecretToken = jwt.sign({ id }, 'other-secret');
     const res = await request(app).get('/api/bookings/my')
       .set('Authorization', `Bearer ${wrongSecretToken}`);
     expect(res.status).toBe(401);
