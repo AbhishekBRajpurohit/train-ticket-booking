@@ -28,7 +28,7 @@ I used the **Code0** VS Code extension in "asks first" mode and documented 4 dev
 | 3 | Self-healing cancel for stranded seats | Corrected an unsafe plan (early release, swallowed errors); fixed bugs in its tests |
 | 4 | JWT middleware tests | Broke `jwt.verify` on purpose to prove the new tests fail |
 
-**Jump to:** [Features](#1-project-description-and-features) · [Tech & architecture](#2-technologies-and-architecture) · [Run locally](#3-installation-and-execution) · [Screenshots](#4-screenshots) · [Testing & limitations](#5-testing-and-known-limitations) · [Code0 usage](#6-code0-usage-experience)
+**Jump to:** [Features](#1-project-description-and-features) · [Tech & architecture](#2-technologies-and-architecture) · [Run locally](#3-installation-and-execution) · [Screenshots](#4-screenshots) · [Testing & limitations](#5-testing-and-known-limitations) · [Code0 usage](#6-code0-usage-experience) · [Future improvements](#7-future-improvements)
 
 ---
 
@@ -231,3 +231,13 @@ I used the **Code0** VS Code extension (OpenRouter, free auto model) in "asks fi
 ![Sabotage check: 2 tests fail when verification is removed](docs/code0/activity4-sabotage.png)
 
 ![All tests passing](docs/code0/activity4-test.png)
+
+## 7. Future improvements
+- Auto-refresh the seat map (polling or WebSockets) so users see taken seats without a conflict
+- Multi-seat bookings and seat holds with a timeout
+- Password reset and email verification
+- Wrap cancel in a transaction (replica set) and move rate-limit counters to Redis
+- Move the JWT to an httpOnly cookie
+
+---
+**Author:** Abhishek Rajpurohit · [GitHub](https://github.com/AbhishekBRajpurohit)
