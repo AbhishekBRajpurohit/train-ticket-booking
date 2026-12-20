@@ -4,27 +4,37 @@ A MERN application where users search trains, pick a seat on a coach map, book i
 
 **Problem it solves:** when many people try to book the same seat at the same time, a naive "check, then save" flow lets two of them succeed. RailSeat locks a seat with a single atomic database operation, so exactly one booking wins and everyone else gets a clear `409 Conflict`.
 
-## Demo
-- Live frontend: https://railseat-gamma.vercel.app
-- Live API: https://railseat-api-3sz6.onrender.com/api/trains
-- Test account: `demo@railseat.com` / `Demo@1234`
+**Two users, same seat:** user A (left) books seat A-2; user B (right) gets a conflict message and a refreshed seat map.
+
+![Seat conflict](docs/screenshots/08-seat-conflict.png)
+
+## Live demo
+| | |
+|---|---|
+| Frontend | https://railseat-gamma.vercel.app |
+| API | https://railseat-api-3sz6.onrender.com/api/trains |
+| Test account | `demo@railseat.com` / `Demo@1234` |
+
 - The API runs on a free tier, so the first request after inactivity can take up to a minute.
 - Login and register are rate limited (10 attempts per 15 minutes per IP). If you see "Too many attempts", wait a few minutes.
 
-## Features
-- JWT authentication (register, login, session restored on refresh)
-- Train listing with from/to filter and a per-coach seat map
-- **Atomic seat booking**: concurrent requests for one seat produce exactly one booking, the rest get `409`
-- Public PNR lookup (no login, no user data exposed)
-- Cancellation with ownership check, conditional seat release and self-healing retry
-- Paginated "My bookings"
-- Zod request validation and a central error handler
-- **Rate limiting on login/register** (10 attempts per 15 minutes per IP)
+**Jump to:** [Features](#1-project-description-and-features) · [Tech & architecture](#2-technologies-and-architecture) · [Run locally](#3-installation-and-execution) · [Screenshots](#4-screenshots) · [Testing & limitations](#5-testing-and-known-limitations) · [Code0 usage](#6-code0-usage-experience)
 
-## Tech stack
-MongoDB + Mongoose, Express, React 18 (Vite), Node.js, JWT, bcryptjs, zod, axios, react-router, express-rate-limit, Jest + Supertest.
+---
 
-## Architecture
+## 1. Project description and features
+- **JWT authentication:** register, login, and the session is restored on refresh
+- **Train search:** list with from/to filter and a per-coach seat map
+- **Atomic seat booking:** concurrent requests for one seat produce exactly one booking, the rest get `409`
+- **PNR tracking:** public lookup without login, and no user data is exposed
+- **Cancellation:** ownership check, conditional seat release, and a self-healing retry
+- **My bookings:** paginated and scoped to the logged-in user
+- **Validation and errors:** zod request validation and a central error handler
+- **Rate limiting** on login/register (10 attempts per 15 minutes per IP)
+
+## 2. Technologies and architecture
+**Stack:** MongoDB + Mongoose, Express, React 18 (Vite), Node.js, JWT, bcryptjs, zod, axios, react-router, express-rate-limit, Jest + Supertest. Deployed on MongoDB Atlas, Render (API) and Vercel (frontend).
+
 ```
 React (Vite)  --JSON/HTTPS-->  Express API  --Mongoose-->  MongoDB
 Pages / AuthContext            routes -> controllers -> services -> models
@@ -52,7 +62,7 @@ frontend/
     components/            Navbar, SeatGrid, TrainCard, TicketCard, ProtectedRoute
 ```
 
-## Key design decisions
+### Key design decisions
 1. **Atomic seat lock.** `Seat.findOneAndUpdate({ _id, trainId, status: 'available' }, { $set: { status: 'booked', bookingId } })`. The availability check and the write are one operation in MongoDB, so only one concurrent request can match. A read-then-write would let two requests pass the check. See `backend/src/services/booking.service.js`.
 2. **One document per seat.** The lock lives on the seat, which is the contended resource. Single-document atomicity is enough, so no transactions or replica set are needed.
 3. **Compensation on failure.** If the booking record fails to save after the seat is locked, the seat is released again.
@@ -60,10 +70,10 @@ frontend/
 5. **Self-healing cancel.** If a cancel flips the booking status but the seat release then fails, retrying the cancel still runs the (conditional) release before returning `400 already cancelled`, so a stranded seat is freed.
 6. **PNR** is `TR-<year>-<6 digits>` with a unique index. On a duplicate-key collision, booking retries with a new PNR.
 7. **Public PNR lookup** returns booking, train and seat details but never the user id.
-8. **Trains are seeded**, not admin-managed, to keep scope on booking correctness.
+8. **Trains are seeded**, not admin-managed, to keep the scope on booking correctness.
 9. **Rate limiting** applies only to `POST /api/auth/login` and `POST /api/auth/register`, using a `createAuthLimiter` factory. The max is configurable through `AUTH_RATE_LIMIT_MAX` (default 10) so tests can raise it. `trust proxy` is set to 1 so limits are per real client IP behind Render's proxy.
 
-## API
+### API
 | Method | Endpoint | Auth | Purpose |
 |---|---|---|---|
 | POST | /api/auth/register | No (rate limited) | Create user, return JWT |
@@ -79,7 +89,7 @@ frontend/
 
 Errors always use the shape `{ "message": "..." }` (validation errors add a `details` array). Status codes used: 400 validation, 401 unauthenticated, 403 not the owner, 404 not found, 409 seat already booked, 429 too many auth attempts.
 
-## Installation & run
+## 3. Installation and execution
 Requires Node 18+ and a MongoDB (Atlas or local).
 
 ```bash
@@ -96,10 +106,9 @@ npm install
 cp .env.example .env      # VITE_API_URL=http://localhost:5000/api
 npm run dev               # http://localhost:5173
 ```
-
 On Windows PowerShell use `copy .env.example .env` instead of `cp`.
 
-### Environment variables (backend)
+**Environment variables (backend)**
 | Name | Purpose |
 |---|---|
 | MONGO_URI | MongoDB connection string |
@@ -108,14 +117,26 @@ On Windows PowerShell use `copy .env.example .env` instead of `cp`.
 | CLIENT_ORIGIN | Allowed frontend origin(s), comma separated |
 | AUTH_RATE_LIMIT_MAX | Optional. Max login/register requests per 15 minutes per IP (default 10) |
 
-### Deploy
+**Deployment**
 - **Backend (Render):** root `backend`, build `npm install`, start `npm start`. Env: `MONGO_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `CLIENT_ORIGIN=<your vercel url>`. Run `npm run seed` once locally against the Atlas URI. Atlas Network Access must allow the host.
 - **Frontend (Vercel):** root `frontend`, env `VITE_API_URL=<render url>/api`. `vercel.json` handles SPA routing.
 
-## Testing
+## 4. Screenshots
+| Screen | Screenshot |
+|---|---|
+| Trains list | ![Train list](docs/screenshots/01-trains.png) |
+| Seat map with a seat selected | ![Seat map](docs/screenshots/02-seat-map.png) |
+| Booking success with PNR | ![Booking success](docs/screenshots/03-booking-success.png) |
+| My bookings | ![My bookings](docs/screenshots/04-my-bookings.png) |
+| PNR tracking result | ![PNR tracking result](docs/screenshots/05-track-pnr.png) |
+| Login | ![Login](docs/screenshots/06-login.png) |
+
+A live demo is available at the link above, so a video was not needed.
+
+## 5. Testing and known limitations
 ```bash
 cd backend
-npm test                                   # uses mongodb-memory-server
+npm test                                   # uses mongodb-memory-server, no setup needed
 # or against your own MongoDB:
 MONGO_URI_TEST=mongodb://127.0.0.1:27017/trainbooking_test npm test
 ```
@@ -123,17 +144,15 @@ MONGO_URI_TEST=mongodb://127.0.0.1:27017/trainbooking_test npm test
 - `tests/booking.test.js` (22): register/login/validation, JWT middleware (missing token, garbage token, wrong scheme, expired token, token signed with another secret), train filter and seat map, book, double-book (409), malformed ids (400), **20 parallel service calls and 10 parallel HTTP requests for one seat (exactly 1 succeeds)**, cancel releases seat, cancel by non-owner (403), double cancel (400), stale-cancel safety, stranded-seat healing on a retried cancel, re-booked seat not freed on a retried cancel, public PNR lookup, pagination.
 - `tests/rateLimit.test.js` (1): a limiter with max 3 allows three requests and returns `429` with a `{ message }` body on the fourth.
 
-The existing tests set `AUTH_RATE_LIMIT_MAX=1000` before the app loads so they are not throttled. Rate limiting was also checked against the running server: 12 wrong-password logins in a row returned ten `401` responses followed by `429`.
+The existing tests set `AUTH_RATE_LIMIT_MAX=1000` before the app loads so they are not throttled. Rate limiting was also checked against the running server: 12 wrong-password logins in a row returned ten `401` responses followed by `429`. The live deployment was tested end to end: register, login, search, pick a seat, book, PNR page, track, my bookings, cancel, and a two-user conflict on the same seat.
 
-The live deployment was also tested end to end: register, login, search, pick a seat, book, PNR page, track, my bookings, cancel, and a two-user conflict on the same seat.
-
-## Bugs found and fixed
+### Bugs found and fixed
 - **Mobile seat map:** the first seat after the aisle rendered narrow because the aisle was a margin inside a fixed-width grid cell. The aisle is now its own grid column.
 - **Mobile search form:** the "To" input overflowed the screen. Inputs now fit their labels.
 - **Rate limiter vs existing tests:** adding the limiter made 8 existing tests fail with `429`. The tests now set `AUTH_RATE_LIMIT_MAX` before the app loads.
 - **Stranded seat on cancel:** a failed seat release could leave a cancelled booking with a seat that stayed booked forever. A retried cancel now frees it (Activity 3).
 
-## Known limitations
+### Known limitations
 - No payments, waitlist/RAC, or live train location
 - One seat per booking
 - Trains are seeded (no admin UI)
@@ -144,21 +163,7 @@ The live deployment was also tested end to end: register, login, search, pick a 
 - JWT stored in localStorage (simple, but exposed to XSS)
 - `npm audit` reports issues in transitive dependencies; I did not force-upgrade them to avoid breaking changes
 
-## Screenshots
-| Screen | Screenshot |
-|---|---|
-| Trains list | ![Train list](docs/screenshots/01-trains.png) |
-| Seat map with a seat selected | ![Seat map](docs/screenshots/02-seat-map.png) |
-| Booking success with PNR | ![Booking success](docs/screenshots/03-booking-success.png) |
-| My bookings | ![My bookings](docs/screenshots/04-my-bookings.png) |
-| PNR tracking result | ![PNR tracking result](docs/screenshots/05-track-pnr.png) |
-| Login | ![Login](docs/screenshots/06-login.png) |
-
-**Two users, same seat:** user A (left) books A-2; user B (right) gets a clear conflict message and a refreshed seat map.
-
-![Seat conflict](docs/screenshots/08-seat-conflict.png)
-
-## Code0 usage experience
+## 6. Code0 usage experience
 I used the **Code0** VS Code extension (OpenRouter, free auto model) in "asks first" mode, so it could plan and explain but could not change code until I approved a plan, and it had to ask before running any command outside the approved plan. I reviewed every change with `git diff` and checked it with `npm test` and by trying it myself. The free model was slow, and OpenRouter's free daily request limit interrupted Code0 during Activity 2 (I finished one line by hand) and warned again during Activity 4 (I stopped it once its task was done).
 
 ### Activity 1: Reviewing the booking service for race conditions
