@@ -57,25 +57,43 @@ async function bookSeat(userId, trainId, seatId) {
   }
 }
 
+/**
+ * Release a seat back to available, setting bookingId to null.
+ * Errors are NOT swallowed — they propagate so a failed release can be retried.
+ */
+async function releaseSeat(seatId, bookingId) {
+  await Seat.updateOne(
+    { _id: seatId, bookingId: bookingId },
+    { $set: { status: 'available', bookingId: null } }
+  );
+}
+
 async function cancelBooking(userId, bookingId) {
   const booking = await Booking.findById(bookingId);
   if (!booking) throw httpError(404, 'Booking not found');
   if (booking.userId.toString() !== userId) throw httpError(403, 'You can only cancel your own bookings');
-  if (booking.status !== 'confirmed') throw httpError(400, 'Booking is already cancelled');
 
-  // Atomic status flip: if two cancel requests race, only one matches 'confirmed'.
+  if (booking.status !== 'confirmed') {
+    // Seat stays booked; release it now so it can be re-booked later.
+    await releaseSeat(booking.seatId, booking._id);
+    throw httpError(400, 'Booking is already cancelled');
+  }
+
+  // Confirmed booking: atomic status flip. If two cancel requests race,
+  // only one matches `status: 'confirmed'` and succeeds.
   const updated = await Booking.findOneAndUpdate(
     { _id: booking._id, status: 'confirmed' },
     { $set: { status: 'cancelled', cancelledAt: new Date() } },
     { new: true }
   );
-  if (!updated) throw httpError(400, 'Booking is already cancelled');
+  if (!updated) {
+    // Lost the race — the booking was already cancelled by another request.
+    await releaseSeat(booking.seatId, booking._id);
+    throw httpError(400, 'Booking is already cancelled');
+  }
 
   // Release the seat only if it still points at this booking.
-  await Seat.updateOne(
-    { _id: booking.seatId, bookingId: booking._id },
-    { $set: { status: 'available', bookingId: null } }
-  );
+  await releaseSeat(booking.seatId, booking._id);
   return updated;
 }
 

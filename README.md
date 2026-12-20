@@ -153,11 +153,11 @@ How it helped: Code0 produced a plan, split it into tasks, and wrote the createA
 What I verified independently: The first plan disabled the limiter when NODE_ENV === 'test' and also asked for a test expecting 429, which contradict each other. I corrected it to use a configurable max (AUTH_RATE_LIMIT_MAX). When the plan's own npm test check ran, 8 existing tests failed because they were throttled. Code0 had hit the free daily limit before it could set the environment variable, so I added that one line in booking.test.js myself (before the app is required). I also fixed a deprecated-import warning from express-rate-limit, confirmed 17 passing tests, and ran 12 failing logins against the live server: ten 401 then 429.
 Outcome: Login and register are limited to 10 requests per 15 minutes per IP; the rest of the API is unaffected.
 Plan Live check
-Activity 3: what you asked Code0 to do
-What I asked:
-How it helped:
-What I verified independently:
-Outcome:
+### Activity 3: Self-healing cancel for stranded seats
+What I asked: Make cancelBooking self-healing so a retry frees a seat stranded by a failed release, and add tests.
+How it helped: Code0 read the service, the tests and the controller, wrote a plan, then implemented a releaseSeat helper and two tests.
+What I verified independently: The first plan released the seat before the status check, which would free the seat of a confirmed booking, and it said to swallow errors, which would hide a failed release. I corrected both before approving. In the diff I checked that the 403 ownership check still runs first, the release is conditional on bookingId, and the 400 response is unchanged. I found that its tests used booking._id, which is undefined in the API response (the id is booking.id), and fixed it. I removed unused variables and confirmed 19 passing tests.
+Outcome: Retrying a cancel now frees a stranded seat, and a re-booked seat is never freed.
 Activity 4 (optional):
 What I asked:
 How it helped:

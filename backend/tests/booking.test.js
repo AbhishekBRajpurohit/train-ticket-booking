@@ -186,6 +186,39 @@ describe('cancel and PNR tracking', () => {
     expect(seat.bookingId.toString()).toBe(other.toString());
   });
 
+  it('stranded seat is healed after second cancel', async () => {
+    const a = await registerUser('a@example.com');
+    const { booking } = await book(a.token);
+    // Simulate a failed release by cancelling the booking directly;
+    // the seat remains booked but the booking status is now cancelled.
+    await Booking.updateOne({ _id: booking.id }, { status: 'cancelled', cancelledAt: new Date() });
+    const cancel = await request(app)
+      .patch(`/api/bookings/${booking.id}/cancel`)
+      .set(authed(a.token));
+    expect(cancel.status).toBe(400);
+    const seat = await Seat.findById(seats[0]._id);
+    expect(seat.status).toBe('available');
+    expect(seat.bookingId).toBeNull();
+  });
+
+  it('a re-booked seat is not freed on cancel', async () => {
+    const a = await registerUser('a@example.com');
+    const { booking } = await book(a.token);
+    // Stranded booking (cancelled directly, seat still booked) whose seat
+    // now points at a different booking, so the conditional filter will
+    // not match even for the self-healing release.
+    await Booking.updateOne({ _id: booking.id }, { status: 'cancelled', cancelledAt: new Date() });
+    const otherId = new mongoose.Types.ObjectId();
+    await Seat.updateOne({ _id: seats[0]._id }, { bookingId: otherId });
+    const cancel = await request(app)
+      .patch(`/api/bookings/${booking.id}/cancel`)
+      .set(authed(a.token));
+    expect(cancel.status).toBe(400);
+    const seat = await Seat.findById(seats[0]._id);
+    expect(seat.status).toBe('booked');
+    expect(seat.bookingId.toString()).toBe(otherId.toString());
+  });
+
   it('PNR lookup is public and hides the user id; unknown PNR -> 404', async () => {
     const a = await registerUser('a@example.com');
     const { pnr } = await book(a.token);
